@@ -1,0 +1,24 @@
+{
+  "plugins": [
+    {
+      "package": "opencode-proofgate",
+      "options": {
+        "model": { "providerID": "typesafe", "id": "jev-latest" },
+        "language": "pt-BR",
+        "readOnlyAgents": ["plan", "reviewer", "verifier", "debugger", "explore", "spec-mapper"],
+        "thresholds": {
+          "rewriteFileContent": 0.75,
+          "mutatesForReadOnly": 0.3,
+          "destructive": 0.7,
+          "requiresVerification": 0.7,
+          "exercisesChange": 0.65,
+          "verificationSucceeded": 0.65,
+          "unverifiedStop": 0.75
+        },
+        "maxGateContinuations": 2,
+        "decisionTimeoutMs": 6000,
+        "shellCacheSize": 256
+      }
+    }
+  ]
+}

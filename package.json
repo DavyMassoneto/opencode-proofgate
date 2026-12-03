@@ -1,0 +1,61 @@
+{
+  "name": "opencode-proofgate",
+  "version": "0.1.0",
+  "description": "OpenCode v2 server plugin: semantic shell policy and evidence-gated turn completion",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "guard",
+    "verification",
+    "shell-policy",
+    "agent"
+  ],
+  "license": "MIT",
+  "author": "DavyMassoneto",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DavyMassoneto/opencode-proofgate.git"
+  },
+  "homepage": "https://github.com/DavyMassoneto/opencode-proofgate#readme",
+  "bugs": {
+    "url": "https://github.com/DavyMassoneto/opencode-proofgate/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/entry.ts"
+  },
+  "imports": {
+    "#proofgate/*": "./src/*/index.ts"
+  },
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "files": [
+    "src",
+    "!src/**/tests",
+    "docs"
+  ],
+  "scripts": {
+    "format": "biome check --write .",
+    "lint": "biome ci .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run validate",
+    "validate": "npm run lint && npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=2.4.4",
+    "effect": "^4.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@opencode/plugin": "2.4.4",
+    "@types/node": "26.6.11",
+    "effect": "4.2.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

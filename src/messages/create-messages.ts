@@ -1,0 +1,18 @@
+import { type Language } from "#proofgate/config"
+import { EN_TEXTS, PLACEHOLDER_AGENT, PLACEHOLDER_TARGETS, PT_BR_TEXTS } from "./constants"
+import { type MessageTexts } from "./types"
+
+export function createMessages(language: Language): MessageTexts {
+  if (language === "pt-BR") {
+    return PT_BR_TEXTS
+  }
+  return EN_TEXTS
+}
+
+export function withTargets(template: string, targets: string): string {
+  return template.replace(PLACEHOLDER_TARGETS, targets)
+}
+
+export function withAgent(template: string, agent: string): string {
+  return template.replace(PLACEHOLDER_AGENT, agent)
+}
