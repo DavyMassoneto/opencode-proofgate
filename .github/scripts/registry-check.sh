@@ -8,6 +8,8 @@ const PACKAGE_NAME = 'opencode-proofgate';
 const PACKAGE_URL = 'https://registry.npmjs.org/opencode-proofgate';
 const STABLE_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 const MODES = ['prepare', 'publish', 'verify-published'];
+const VERIFY_ATTEMPTS = 40;
+const VERIFY_DELAY_MS = 15000;
 
 function fail(message) {
   console.error(`error: ${message}`);
@@ -108,7 +110,7 @@ function publishedIntegrity(metadata, version) {
 
 async function verifyPublished(version, local) {
   let reason = 'version is still missing';
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
+  for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt += 1) {
     const [metadata] = await fetchMetadata();
     const published = publishedIntegrity(metadata, version);
     if (published === local) {
@@ -117,8 +119,8 @@ async function verifyPublished(version, local) {
       return;
     }
     reason = published === null ? 'version is still missing' : 'digest does not match';
-    if (attempt < 5) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (attempt < VERIFY_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, VERIFY_DELAY_MS));
     }
   }
   fail(`published integrity verification failed: ${reason}`);
