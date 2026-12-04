@@ -1,4 +1,4 @@
-import { type Schema } from "effect"
+import { Option, Schema } from "effect"
 import {
   CODE_HEAD_LENGTH,
   CODE_TAIL_LENGTH,
@@ -16,7 +16,9 @@ import {
   type RESULT_TEXT_PART,
   type SHELL_INPUT,
   type TOOL_RESULT,
+  TOOL_STRUCTURED_OUTPUT,
 } from "./schemas"
+import { type ToolResultEvidence, type ToolStructuredOutput } from "./types"
 
 export function extractEditedPaths(tool: string, input: Schema.Schema.Type<typeof EDIT_INPUT>): ReadonlyArray<string> {
   if (tool === "edit" || tool === "write") {
@@ -68,6 +70,20 @@ export function extractEditSummary(tool: string, input: Schema.Schema.Type<typeo
 }
 
 export function extractResultText(result: Schema.Schema.Type<typeof TOOL_RESULT>): string {
+  return extractResultEvidence(result).text
+}
+
+export function extractResultEvidence(result: Schema.Schema.Type<typeof TOOL_RESULT>): ToolResultEvidence {
+  const structured = Schema.decodeUnknownOption(TOOL_STRUCTURED_OUTPUT)(result.output)
+  const exitFailed =
+    Option.isSome(structured) && typeof structured.value.exitCode === "number" && structured.value.exitCode !== 0
+  return { text: resultTextOf(result, structured), exitFailed }
+}
+
+function resultTextOf(
+  result: Schema.Schema.Type<typeof TOOL_RESULT>,
+  structured: Option.Option<ToolStructuredOutput>,
+): string {
   if (typeof result.content === "string") {
     return excerptMiddle(result.content, EXCERPT_HEAD_LENGTH, EXCERPT_TAIL_LENGTH)
   }
@@ -76,6 +92,13 @@ export function extractResultText(result: Schema.Schema.Type<typeof TOOL_RESULT>
   }
   if (typeof result.output === "string") {
     return excerptMiddle(result.output, EXCERPT_HEAD_LENGTH, EXCERPT_TAIL_LENGTH)
+  }
+  return structuredTextOf(structured)
+}
+
+function structuredTextOf(structured: Option.Option<ToolStructuredOutput>): string {
+  if (Option.isSome(structured) && typeof structured.value.output === "string") {
+    return excerptMiddle(structured.value.output, EXCERPT_HEAD_LENGTH, EXCERPT_TAIL_LENGTH)
   }
   return ""
 }

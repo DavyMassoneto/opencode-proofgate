@@ -89,6 +89,27 @@ describe("resolveTurnEnd", () => {
     })
   })
 
+  it("continues pending verification when the response asks a question", () => {
+    const judgement = { ...idle, asksQuestion: 0.99 }
+    expect(resolveTurnEnd({ ...base, judgement, pendingCount: 1 })).toEqual({
+      kind: "continue",
+      reason: "pending",
+    })
+  })
+
+  it("stops when a question has no verification debt", () => {
+    const judgement = { ...idle, asksQuestion: 0.99 }
+    expect(resolveTurnEnd({ ...base, judgement }).kind).toBe("stop")
+  })
+
+  it("continues an owned local task when the response also asks a question", () => {
+    const judgement = { ...idle, asksQuestion: 0.99, reportsUnverifiedWork: 0.95 }
+    expect(resolveTurnEnd({ ...base, judgement })).toEqual({
+      kind: "continue",
+      reason: "unverified",
+    })
+  })
+
   it("continues when the message reports locally verifiable work", () => {
     const judgement = { ...idle, reportsUnverifiedWork: 0.95 }
     expect(resolveTurnEnd({ ...base, judgement }).reason).toBe("unverified")

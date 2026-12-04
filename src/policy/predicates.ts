@@ -69,19 +69,12 @@ export function isUserBlockedStop(judgement: IdleJudgement, thresholds: Threshol
   return judgement.blockedOnUser > thresholds.blockedOnUser
 }
 
-export function isQuestionStop(judgement: IdleJudgement, thresholds: Thresholds): boolean {
-  return judgement.asksQuestion > thresholds.asksQuestion
-}
-
 export function isSubagentScopeStop(judgement: IdleJudgement, thresholds: Thresholds): boolean {
   return judgement.blockedOutsideScope > thresholds.blockedOutsideScope
 }
 
 export function isLegitimateStop(judgement: IdleJudgement, subagent: boolean, thresholds: Thresholds): boolean {
   if (isUserBlockedStop(judgement, thresholds)) {
-    return true
-  }
-  if (isQuestionStop(judgement, thresholds)) {
     return true
   }
   return subagent && isSubagentScopeStop(judgement, thresholds)

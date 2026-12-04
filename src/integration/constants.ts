@@ -33,3 +33,9 @@ export const EMPTY_IDLE_JUDGEMENT: IdleJudgement = {
 }
 
 export const TARGET_SEPARATOR = ", "
+
+export const OBLIGATION_HEAD_LENGTH = 300
+
+export const OBLIGATION_TAIL_LENGTH = 300
+
+export const OBLIGATION_ID_SEPARATOR = ":"

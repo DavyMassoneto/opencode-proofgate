@@ -1,3 +1,4 @@
+import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import {
   analyzeTailMessages,
@@ -5,9 +6,9 @@ import {
   extractEditedPaths,
   extractEditSummary,
   extractResultText,
+  TAIL_MESSAGES,
 } from "#proofgate/classify"
-
-const GATE = "[Verification Gate]"
+import { GATE_TAG } from "#proofgate/messages"
 
 describe("excerptMiddle", () => {
   it("keeps short text intact", () => {
@@ -75,10 +76,10 @@ describe("analyzeTailMessages", () => {
     const messages = [
       { type: "user", text: "do it" },
       { type: "assistant", agent: "build", content: [{ type: "text", text: "first" }] },
-      { type: "synthetic", text: `${GATE} continue` },
+      { type: "synthetic", text: `${GATE_TAG} continue` },
       { type: "assistant", agent: "reviewer", content: [{ type: "text", text: "final" }] },
     ]
-    const tail = analyzeTailMessages(messages, GATE)
+    const tail = analyzeTailMessages(messages, GATE_TAG)
     expect(tail.gateCount).toBe(1)
     expect(tail.lastAgent).toBe("reviewer")
     expect(tail.assistantText).toBe("final")
@@ -86,13 +87,89 @@ describe("analyzeTailMessages", () => {
 
   it("ignores text from earlier user turns", () => {
     const messages = [
-      { type: "user", text: "old" },
-      { type: "assistant", agent: "build", content: [{ type: "text", text: "ignored" }] },
-      { type: "user", text: "new" },
-      { type: "assistant", agent: "plan", content: [{ type: "text", text: "current" }] },
+      { type: "user", id: "msg_user_old", text: "old" },
+      { type: "assistant", id: "msg_assistant_old", agent: "build", content: [{ type: "text", text: "ignored" }] },
+      { type: "user", id: "msg_user_new", text: "new" },
+      { type: "assistant", id: "msg_assistant_new", agent: "plan", content: [{ type: "text", text: "current" }] },
     ]
-    const tail = analyzeTailMessages(messages, GATE)
+    const tail = analyzeTailMessages(messages, GATE_TAG)
     expect(tail.gateCount).toBe(0)
+    expect(tail.userText).toBe("new")
+    expect(tail.userMessageID).toBe("msg_user_new")
     expect(tail.assistantText).toBe("current")
+    expect(tail.assistantMessageID).toBe("msg_assistant_new")
+  })
+
+  it("extracts the request and final response with ids from a schema fixture", () => {
+    const messages = Schema.decodeUnknownSync(TAIL_MESSAGES)([
+      { type: "synthetic", id: "msg_foreign", text: "[Other Gate] continue" },
+      { type: "user", id: "msg_user", text: "Can you run the tests and report?" },
+      {
+        type: "assistant",
+        id: "msg_assistant",
+        agent: "reviewer",
+        content: [{ type: "text", text: "Tests 10 passed; the request is complete." }],
+      },
+    ])
+    const tail = analyzeTailMessages(messages, GATE_TAG)
+    expect(tail.gateCount).toBe(0)
+    expect(tail.userText).toBe("Can you run the tests and report?")
+    expect(tail.userMessageID).toBe("msg_user")
+    expect(tail.assistantText).toBe("Tests 10 passed; the request is complete.")
+    expect(tail.assistantMessageID).toBe("msg_assistant")
+    expect(tail.lastAgent).toBe("reviewer")
+  })
+
+  it("uses the final response instead of an earlier superseded comment", () => {
+    const messages = [
+      { type: "user", id: "msg_user", text: "Implement it" },
+      {
+        type: "assistant",
+        id: "msg_comment",
+        agent: "build",
+        content: [{ type: "text", text: "I still need to run the tests." }],
+      },
+      {
+        type: "assistant",
+        id: "msg_final",
+        agent: "build",
+        content: [{ type: "text", text: "Implemented and validated; tests passed." }],
+      },
+    ]
+    const tail = analyzeTailMessages(messages, GATE_TAG)
+    expect(tail.assistantText).toBe("Implemented and validated; tests passed.")
+    expect(tail.assistantMessageID).toBe("msg_final")
+  })
+
+  it("counts only gate synthetics since the last real user turn", () => {
+    const messages = [
+      { type: "user", id: "msg_user_first", text: "first" },
+      { type: "synthetic", id: "msg_gate_first", text: `${GATE_TAG} continue` },
+      { type: "assistant", id: "msg_assistant_first", agent: "build", content: [{ type: "text", text: "first done" }] },
+      { type: "user", id: "msg_user_second", text: "second" },
+      { type: "synthetic", id: "msg_gate_second", text: `${GATE_TAG} continue` },
+      {
+        type: "assistant",
+        id: "msg_assistant_second",
+        agent: "build",
+        content: [{ type: "text", text: "second done" }],
+      },
+    ]
+    const tail = analyzeTailMessages(messages, GATE_TAG)
+    expect(tail.gateCount).toBe(1)
+    expect(tail.userText).toBe("second")
+    expect(tail.userMessageID).toBe("msg_user_second")
+    expect(tail.assistantText).toBe("second done")
+    expect(tail.assistantMessageID).toBe("msg_assistant_second")
+  })
+
+  it("does not invent message ids", () => {
+    const messages = [
+      { type: "user", text: "do it" },
+      { type: "assistant", agent: "build", content: [{ type: "text", text: "done" }] },
+    ]
+    const tail = analyzeTailMessages(messages, GATE_TAG)
+    expect(tail.userMessageID).toBeUndefined()
+    expect(tail.assistantMessageID).toBeUndefined()
   })
 })

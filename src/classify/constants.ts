@@ -20,6 +20,8 @@ export const MESSAGE_HEAD_LENGTH = 800
 
 export const MESSAGE_TAIL_LENGTH = 1200
 
+export const USER_REQUEST_SEPARATOR = "\n\n---\n\n"
+
 export const SHELL_PREFIX = "shell:"
 
 export const COMMAND_SLICE_LENGTH = 80

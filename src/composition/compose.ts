@@ -13,7 +13,6 @@ export function compose(host: Plugin.Context): void {
     messages: createMessages(config.language),
     store: createStore(),
     judge: createJudge(host, config),
-    baseDirectory: host.location.directory,
     shellCache: new Map<string, ShellJudgement>(),
   }
   registerHooks(host, runtime)

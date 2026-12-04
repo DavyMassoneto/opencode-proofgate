@@ -1,7 +1,7 @@
 import { type Plugin } from "@opencode/plugin"
-import { type GuardConfig } from "#proofgate/config"
+import { type GuardConfig, type Thresholds } from "#proofgate/config"
 import { type MessageTexts } from "#proofgate/messages"
-import { type ShellJudgement } from "#proofgate/policy"
+import { type IdleJudgement, type ShellJudgement } from "#proofgate/policy"
 import { type PredicateQuestion } from "#proofgate/questions"
 import { type GuardStateStore } from "#proofgate/state"
 
@@ -16,6 +16,22 @@ export interface JsonDecisionPart {
 }
 
 export type DecisionPayload = Extract<DecisionPart, JsonDecisionPart>["value"]
+
+export interface SystemTextPart {
+  type: "text"
+  text: string
+}
+
+export interface TurnEndGateInput {
+  judgement: IdleJudgement
+  subagent: boolean
+  thresholds: Thresholds
+  gateCount: number
+  maxContinuations: number
+  pendingCount: number
+  admissionSettled: boolean
+  paused: boolean
+}
 
 export interface ScoredAnswer {
   name: string
@@ -37,7 +53,6 @@ export interface GuardRuntime {
   messages: MessageTexts
   store: GuardStateStore
   judge: JudgementPort
-  baseDirectory: string
   shellCache: Map<string, ShellJudgement>
 }
 

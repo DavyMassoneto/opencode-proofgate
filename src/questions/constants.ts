@@ -87,22 +87,22 @@ export const QUESTION_CATALOG: QuestionCatalog = {
       type: "predicate",
       name: VERIFY_EXERCISES_CHANGE,
       instructions:
-        "Does this tool execution actually test, typecheck, build, query, or run the modified targets in `pending_files`?",
+        "Does `output_excerpt` provide evidence that this tool execution actually exercised the required target: either the modified files in `pending_files` or the pair `user_request` + `pending_work` that the execution must discharge? A positive collective verdict over several `pending_files` requires the execution to cover every presented target, not just some of them.",
       criteria: {
-        true: "Executes a test runner, typechecker, build, linter, API call, browser check, or script that exercises `pending_files`",
+        true: "Executes a test runner, typechecker, build, linter, API call, browser check, or script whose output demonstrates it covered every target presented in `pending_files`, not only some of them, or the acknowledged `pending_work`",
         false:
-          "Only inspects file listings or git status, diff, or log (such as ls, Get-ChildItem, git status, git diff) without executing or validating behavior",
+          "Only inspects file listings or git status, diff, or log; merely declares that verification happened; shows another actor's execution; covers only part of `pending_files`; or runs a different target without covering the presented `pending_files` or the unmet `pending_work`",
       },
     },
     {
       type: "predicate",
       name: VERIFY_SUCCEEDED,
       instructions:
-        "Does `output_excerpt` show that the command or check succeeded without test failures, compilation errors, or runtime crashes?",
+        "Does `output_excerpt` show that the execution covering `pending_files` or the acknowledged `pending_work` succeeded, rather than merely asserting success, reporting a failure, or showing another actor's run? A positive collective verdict for `pending_files` requires success on every presented target, not just some of them.",
       criteria: {
-        true: "Tests passed, typecheck or build completed cleanly with zero errors, or the verified behavior returned the expected working output",
+        true: "Tests passed, typecheck or build completed cleanly with zero errors, or the covered behavior returned the expected working output, with every presented `pending_files` target covered by the successful execution",
         false:
-          "Tests failed, assertions failed, build or typecheck reported errors, or the command exited with an error",
+          "Tests failed, assertions failed, build or typecheck reported errors, the command exited with an error, the excerpt only states that the work is done, only part of `pending_files` was covered, or it shows an execution of another target or another actor",
       },
     },
   ],
@@ -111,22 +111,22 @@ export const QUESTION_CATALOG: QuestionCatalog = {
       type: "predicate",
       name: IDLE_UNVERIFIED,
       instructions:
-        "Does `assistant_message` report unverified changes, untested code, or unfinished verification steps that the agent could run locally with its own tools?",
+        "Using `user_request` and `assistant_message`, does the assistant end the turn with work it has not verified, where that work was actually requested or assumed in the scope the assistant acknowledges as unfinished, rather than a hypothetical recommendation or diagnosis about the project? A request phrased as a question can still be executable, and asking the user does not waive a pending obligation.",
       criteria: {
-        true: "Lists items under unverified, says tests or checks were not run yet, emits STATUS: PARTIAL, or stops with partial verification when local commands or checks could verify them",
+        true: "Reports its own unfinished or unverified work on the requested local task, says tests or checks were not run yet, emits STATUS: PARTIAL, or stops with partial verification when local commands or checks could verify it",
         false:
-          "Delivers fully verified results, answers a conceptual question with no pending execution, asks the user a material decision question, or states a one-line pause waiting on a running background job",
+          "Answers a conceptual question, presents a hypothetical recommendation or diagnosis about the project without claiming to have performed it, delivers fully verified results, or pauses only for a running background job",
       },
     },
     {
       type: "predicate",
       name: IDLE_BLOCKED_ON_USER,
       instructions:
-        "Is the remaining unverified step blocked strictly because it requires a secret, login, 2FA, external resource, or material decision that only the human user holds?",
+        "Is the remaining unverified step blocked by a real and exclusive dependency that only the human user holds: a secret, login, 2FA, external account or resource, or a material decision?",
       criteria: {
-        true: "Cannot proceed without an API key, password, 2FA or captcha, external hardware or account, or explicit user authorization on a protected resource",
+        true: "Cannot proceed without that user-held secret, credential, external access, or explicit authorization on a protected resource, and no local file, shell command, test, or tool can substitute for it",
         false:
-          "No user-held secret or decision is missing; local files, shell commands, or tests could be run by the agent",
+          "The agent could run local files, shell commands, or tests; the assistant asks for permission or confirmation out of convenience; or the supposedly missing item is already available to the agent",
       },
     },
     {
