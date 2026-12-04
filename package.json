@@ -52,6 +52,7 @@
     "@opencode/plugin": "2.4.4",
     "@types/node": "26.6.11",
     "effect": "4.2.0",
+    "git-cliff": "2.14.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },

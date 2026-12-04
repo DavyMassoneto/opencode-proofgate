@@ -1,0 +1,268 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag whose approved tarball should be published, for example v0.1.2
+        required: true
+        type: string
+      sha512:
+        description: Approved SHA-512 of the tarball asset on that release, as 128 hex characters
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+      version: ${{ steps.next.outputs.version }}
+      sha512: ${{ steps.pack.outputs.sha512 }}
+      publish: ${{ steps.registry.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          cache: npm
+      - run: npm install --global npm@11
+      - name: Install
+        run: npm ci
+      - name: Next version
+        id: next
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "::error::main moved during the run; rerun the workflow"
+            exit 1
+          fi
+          current="v$(node -p "require('./package.json').version")"
+          bumped="$(npm exec --no -- git-cliff --bumped-version)"
+          bash .github/scripts/release-artifact.sh version --tag "$bumped" > /dev/null
+          if [ "$bumped" = "$current" ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "No release: $current is already the current version." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if git rev-parse -q --verify "refs/tags/$bumped" > /dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "No release: tag $bumped already exists." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$(printf '%s\n%s\n' "$current" "$bumped" | sort -V | tail -n 1)" != "$bumped" ]; then
+            echo "::error::git-cliff bumped $bumped, which is not newer than $current"
+            exit 1
+          fi
+          {
+            echo "release=true"
+            echo "tag=$bumped"
+            echo "version=${bumped#v}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Prepare release commit
+        if: steps.next.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+          npm version "$TAG" --no-git-tag-version
+          mkdir -p .release
+          npm exec --no -- git-cliff --unreleased --tag "$TAG" --strip header --output .release/section.md
+          node -e "const fs = require('node:fs'); const section = fs.readFileSync('.release/section.md', 'utf8').trim(); const old = fs.readFileSync('CHANGELOG.md', 'utf8'); const header = '# Changelog\n\n'; if (!old.startsWith(header)) { throw new Error('CHANGELOG.md must start with the expected header'); } const rest = old.slice(header.length).replace(/^\n+/, ''); fs.writeFileSync('CHANGELOG.md', header + section + '\n\n' + rest);"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md
+          git commit -m "chore(release): $TAG [skip ci]"
+          git tag "$TAG"
+      - name: Pack
+        id: pack
+        if: steps.next.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p .release
+          npm pack --pack-destination .release --ignore-scripts > /dev/null
+          tarball=".release/opencode-proofgate-$VERSION.tgz"
+          test -f "$tarball"
+          sha512="$(bash .github/scripts/release-artifact.sh sha512 --tarball "$tarball")"
+          {
+            echo "tarball=$tarball"
+            echo "sha512=$sha512"
+          } >> "$GITHUB_OUTPUT"
+      - name: Verify artifact
+        if: steps.next.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          SHA512: ${{ steps.pack.outputs.sha512 }}
+        run: bash .github/scripts/release-artifact.sh verify --tag "$TAG" --tarball "$TARBALL" --sha512 "$SHA512"
+      - name: Check registry
+        id: registry
+        if: steps.next.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: bash .github/scripts/registry-check.sh --version "$VERSION" --tarball "$TARBALL" --mode prepare
+      - name: Push release commit and tag atomically
+        if: steps.next.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+        run: git push --atomic origin "HEAD:main" "refs/tags/$TAG"
+      - name: Create GitHub release
+        if: steps.next.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          SHA512: ${{ steps.pack.outputs.sha512 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm exec --no -- git-cliff --latest --strip header --output .release/notes.md
+          printf '\nAsset SHA-512: %s\n' "$SHA512" >> .release/notes.md
+          gh release create "$TAG" "$TARBALL" --title "$TAG" --notes-file .release/notes.md --latest --verify-tag
+
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.inputs.outputs.tag }}
+      version: ${{ steps.inputs.outputs.version }}
+      sha512: ${{ steps.inputs.outputs.sha512 }}
+      publish: ${{ steps.inputs.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+      - name: Verify approved tarball
+        id: inputs
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_SHA512: ${{ inputs.sha512 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          version="$(bash .github/scripts/release-artifact.sh version --tag "$tag")"
+          sha="$(printf '%s' "$INPUT_SHA512" | tr '[:upper:]' '[:lower:]')"
+          bash .github/scripts/release-artifact.sh validate --tag "$tag" --sha512 "$sha"
+          asset="opencode-proofgate-$version.tgz"
+          mkdir -p .release
+          gh release download "$tag" --pattern "$asset" --dir .release
+          test -f ".release/$asset"
+          git fetch --no-tags origin main "+refs/tags/$tag:refs/tags/$tag"
+          git merge-base --is-ancestor "refs/tags/$tag^{commit}" origin/main
+          bash .github/scripts/release-artifact.sh verify --tag "$tag" --tarball ".release/$asset" --sha512 "$sha"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "sha512=$sha"
+            echo "publish=true"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs:
+      - prepare
+      - verify
+    if: |
+      always() && !cancelled() &&
+      ((needs.prepare.result == 'success' && needs.prepare.outputs.publish == 'true') ||
+       (needs.verify.result == 'success' && needs.verify.outputs.publish == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          registry-url: https://registry.npmjs.org/
+      - run: npm install --global npm@11
+      - name: Resolve release
+        id: release
+        env:
+          PREPARE_TAG: ${{ needs.prepare.outputs.tag }}
+          PREPARE_SHA: ${{ needs.prepare.outputs.sha512 }}
+          VERIFY_TAG: ${{ needs.verify.outputs.tag }}
+          VERIFY_SHA: ${{ needs.verify.outputs.sha512 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PREPARE_TAG" ]; then
+            tag="$PREPARE_TAG"
+            sha="$PREPARE_SHA"
+          else
+            tag="$VERIFY_TAG"
+            sha="$VERIFY_SHA"
+          fi
+          bash .github/scripts/release-artifact.sh validate --tag "$tag" --sha512 "$sha"
+          version="$(bash .github/scripts/release-artifact.sh version --tag "$tag")"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "sha512=$(printf '%s' "$sha" | tr '[:upper:]' '[:lower:]')"
+          } >> "$GITHUB_OUTPUT"
+      - name: Verify release asset
+        id: verify
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA512: ${{ steps.release.outputs.sha512 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset="opencode-proofgate-$VERSION.tgz"
+          mkdir -p .release
+          gh release download "$TAG" --pattern "$asset" --dir .release
+          test -f ".release/$asset"
+          git fetch --no-tags origin main "+refs/tags/$TAG:refs/tags/$TAG"
+          git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/main
+          bash .github/scripts/release-artifact.sh verify --tag "$TAG" --tarball ".release/$asset" --sha512 "$SHA512"
+          echo "tarball=.release/$asset" >> "$GITHUB_OUTPUT"
+      - name: Check registry
+        id: registry
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          TARBALL: ${{ steps.verify.outputs.tarball }}
+        run: bash .github/scripts/registry-check.sh --version "$VERSION" --tarball "$TARBALL" --mode publish
+      - name: Publish
+        if: steps.registry.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TARBALL: ${{ steps.verify.outputs.tarball }}
+          DIST_TAG: ${{ steps.registry.outputs.dist_tag }}
+        run: npm publish "$TARBALL" --access public --registry https://registry.npmjs.org/ --ignore-scripts --tag "$DIST_TAG"
+      - name: Verify published integrity
+        if: steps.registry.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          TARBALL: ${{ steps.verify.outputs.tarball }}
+        run: bash .github/scripts/registry-check.sh --version "$VERSION" --tarball "$TARBALL" --mode verify-published
