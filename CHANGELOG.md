@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- README em inglês; a documentação em `docs/` permanece em português.
+
 ## 0.1.0
 
 - Versão inicial em TypeScript, plugin de servidor do OpenCode v2.

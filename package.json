@@ -1,6 +1,6 @@
 {
   "name": "opencode-proofgate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OpenCode v2 server plugin: semantic shell policy and evidence-gated turn completion",
   "keywords": [
     "opencode",

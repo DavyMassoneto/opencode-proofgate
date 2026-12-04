@@ -1,6 +1,6 @@
 # RULES
 
-- Código, identificadores, contratos, JSON e exemplos de integração são escritos em inglês; documentação, arquitetura e avisos ao usuário são escritos em português.
+- Código, identificadores, contratos, JSON e exemplos de integração são escritos em inglês; documentação dentro de `docs/` e avisos ao usuário são escritos em português; o `README.md` é escrito em inglês.
 - Siga SRP, DRY, YAGNI e Clean Code; mantenha o código legível e com espaçamento consistente. Corpos de fluxo de controle em linhas separadas, com chaves.
 - Declarações de tipo e constantes ficam separadas da implementação; não declare tipos de objeto inline na implementação. Constantes, textos, números mágicos, literais de identificação e schemas nunca ficam na implementação: cada um vive no seu arquivo. Schemas de validação ficam em `schemas.ts`, que contém apenas schemas, e nunca em `constants.ts`.
 - Não misture funções isoladas com classes no mesmo arquivo.
