@@ -73,7 +73,7 @@ Every option is optional. An invalid value falls back to the default instead of 
 | `decisionTimeoutMs` | `6000` | Timeout per decision. |
 | `shellCacheSize` | `256` | Cached shell verdicts. |
 
-The thresholds were calibrated on a small set of representative commands, not on your repository. Re-measure with your own cases before tightening; TypeSafe's confidence documentation explains why.
+The thresholds were calibrated on a small set of representative commands, not on your repository. Re-measure with your own cases before tightening; TypeSafe's confidence documentation explains why. `npm run calibrate` replays the `rewrites_file_content` cases against a real decisions endpoint; it is optional and stays outside `npm run validate` and CI.
 
 ## Failure behavior
 
@@ -102,9 +102,10 @@ npm run test       # Vitest, offline
 npm run lint       # Biome with the project rules
 npm run typecheck  # tsc --noEmit
 npm run validate   # lint + typecheck + test
+npm run calibrate  # shell verdicts against a real decisions endpoint (optional)
 ```
 
-The tests do not call the network: they exercise real configuration, classification, policy, and state functions. Acceptance runs the installed package on a private server.
+The default tests do not call the network: they exercise real configuration, classification, policy, and state functions. Acceptance runs the installed package on a private server. The calibration suite in `src/questions/tests/rewrites-file-content.calibration.ts` is the exception: it calls `<cli> api POST /api/experimental/generate/decisions`, requires `PROOFGATE_CALIBRATION_CLI` (path to the OpenCode CLI executable), `PROOFGATE_CALIBRATION_PROVIDER`, and `PROOFGATE_CALIBRATION_MODEL`, and is not part of `npm run validate` or CI.
 
 For isolated acceptance, use the artifact produced by `npm pack`; this is separate from loading the checkout by directory path, and the legacy `typesafe-guard` plugin must be absent.
 

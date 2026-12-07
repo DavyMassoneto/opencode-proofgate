@@ -36,7 +36,7 @@ async function askJudge(
   }
 }
 
-function answersOf(output: Schema.Schema.Type<typeof DECISIONS_RESPONSE>): ReadonlyArray<ScoredAnswer> {
+export function answersOf(output: Schema.Schema.Type<typeof DECISIONS_RESPONSE>): ReadonlyArray<ScoredAnswer> {
   if (output.data) {
     return output.data.answers.map(scoredOf)
   }

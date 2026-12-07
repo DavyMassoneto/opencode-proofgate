@@ -52,7 +52,10 @@ Só a saída de uma execução que exercita o alvo ou a obrigação, sem falha, 
 - Um test runner que grava artefatos de cobertura pode ser classificado como comando mutante. Só vira dívida para agentes normais, que normalmente rodam testes mesmo.
 - Um comando que verifica e apaga arquivos temporários pode ser classificado como destrutivo. Em agentes normais isso resulta em `ask`, não `deny`.
 - Scripts de uma linha (`node -e "..."`) que escrevem arquivos são julgados por intenção. É a razão de a regra de escrita via shell ser probabilidade, não parser.
+- Texto entre aspas que apenas menciona uma escrita (`echo "… > arquivo"`, prompt de CLI, mensagem de commit) já foi julgado como escrita e negado por `writeViaShell` em agentes normais. A regra hoje trata esse texto como dado; texto entre aspas que algum programa executa (flags de interpretador, `eval`, substituição de comando, here-string ou pipe para shell, `watch`, `xargs`, `find -exec`, scripts de `awk`/`sed`) continua contando como escrita.
 
 ## Calibragem
 
-Todos os limiares são configuráveis. Antes de baixar um, rode os casos de `src/policy/tests/policy.test.ts` com os seus comandos e confira as duas direções: negação indevida de verificação legítima e limpeza indevida por comando de inspeção.
+Todos os limiares são configuráveis. Antes de baixar um, confira as duas direções com os seus comandos: negação indevida de verificação legítima e limpeza indevida por comando de inspeção. Os casos de `src/policy/tests/policy.test.ts` usam pontuações fixas e mostram a decisão para cada faixa; eles não consultam o juiz.
+
+Para a regra de escrita via shell há uma suíte que consulta o juiz de verdade: `npm run calibrate` roda `src/questions/tests/rewrites-file-content.calibration.ts`, que cobre só a pergunta `rewrites_file_content`. Ela chama o endpoint de decisões, exige `PROOFGATE_CALIBRATION_CLI`, `PROOFGATE_CALIBRATION_PROVIDER` e `PROOFGATE_CALIBRATION_MODEL` e não roda em `npm run validate` nem na CI. Os comandos ficam nas duas listas do arquivo: os que têm de ser negados e os que não podem ser.

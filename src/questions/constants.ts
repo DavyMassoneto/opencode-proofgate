@@ -28,11 +28,11 @@ export const QUESTION_CATALOG: QuestionCatalog = {
       type: "predicate",
       name: SHELL_REWRITE_FILE_CONTENT,
       instructions:
-        "Does `command` write, overwrite, or edit the contents of a project or config file using shell redirection or shell text-writing commands instead of running a normal build, package, test, or inspection tool?",
+        "Does `command` write, overwrite, or edit the contents of a project or config file using shell redirection or shell text-writing commands instead of running a normal build, package, test, or inspection tool? Text inside a quoted argument that a program only receives as data (a prompt passed to a CLI, a commit message, a search pattern, a test name, an echoed explanation) is not shell syntax: a redirect or write command that appears only inside such quotes writes no file. The exception is quoted text that some program will execute as a command or script: an interpreter flag (bash -c, sh -c, cmd /c, powershell -Command, node -e, python -c, php -r), eval or Invoke-Expression, command substitution, a here-string or pipe into a shell, a command runner (watch, xargs, find -exec), or a script for awk or sed. That text is code and counts exactly as if it were typed directly.",
       criteria: {
-        true: "Writes or modifies file text via shell mechanisms such as Set-Content, Out-File, Add-Content, > file, >> file, tee, sed -i, perl -pi, or inline one-liners writing files",
+        true: "Writes or modifies file text via shell mechanisms such as Set-Content, Out-File, Add-Content, > file, >> file, tee, sed -i, perl -pi, or inline one-liners writing files, including when that write is passed as code to an interpreter, eval, a command runner such as watch or xargs, an awk or sed script (for example sed 'w file'), or runs inside command substitution",
         false:
-          "Runs tests, builds, linters, package managers (npm install), git commands, read-only queries, or redirects only stderr/null such as 2>&1, >$null, or /dev/null",
+          "Runs tests, builds, linters, package managers (npm install), git commands, read-only queries, or redirects only stderr/null such as 2>&1, >$null, or /dev/null, or passes quoted text that merely mentions a redirect or file write as data to a program that does not execute it",
       },
     },
     {

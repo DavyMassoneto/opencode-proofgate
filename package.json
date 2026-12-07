@@ -40,6 +40,7 @@
     "lint": "biome ci .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "calibrate": "vitest run --mode calibration",
     "prepublishOnly": "npm run validate",
     "validate": "npm run lint && npm run typecheck && npm test"
   },
