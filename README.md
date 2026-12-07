@@ -73,7 +73,7 @@ Every option is optional. An invalid value falls back to the default instead of 
 | `decisionTimeoutMs` | `6000` | Timeout per decision. |
 | `shellCacheSize` | `256` | Cached shell verdicts. |
 
-The thresholds were calibrated on a small set of representative commands, not on your repository. Re-measure with your own cases before tightening; TypeSafe's confidence documentation explains why. The live `rewrites_file_content` suite has 62 cases and is part of `npm test`; the exact checkout passed 152/152 (90 offline + 62 live) on Node 26.14 and 24.20.
+The thresholds were calibrated on a small set of representative commands, not on your repository. Re-measure with your own cases before tightening; TypeSafe's confidence documentation explains why.
 
 ## Failure behavior
 
@@ -97,22 +97,20 @@ Full matrix in [docs/FAILURE-MODES.md](docs/FAILURE-MODES.md). Summary:
 
 ## Development
 
-```bash
-npm ci
-```
-
-`npm test` runs the live shell-verification suite plus the offline suite. The current checkout passed 152/152 (90 offline + 62 live: 39 write/23 data) on Node 26.14 and 24.20; without the variables, the 62 live cases fail. Each live run makes real decision-API calls and does not skip live cases. The plugin default remains `typesafe/jev-latest`, which was not tested here; the suite uses the provider and model from the environment. Set the variables before running `npm run validate` or `npm test`:
+Run `npm ci` to install. Set all three variables before `npm run validate` (`npm test` is only the test-stage alternative):
 
 ```powershell
 $env:PROOFGATE_TEST_CLI = "<path-to-opencode-executable>"
-$env:PROOFGATE_TEST_PROVIDER = "<provider>"
-$env:PROOFGATE_TEST_MODEL = "<model>"
+$env:PROOFGATE_TEST_PROVIDER = "opencode-go"
+$env:PROOFGATE_TEST_MODEL = "jev-1.14"
 npm run validate
 ```
 
-`npm run validate` is lint + typecheck + test; `npm test` is the alternative when only the test stage is needed, not a second required step. There are no aliases, defaults, skips, or retries: a missing or empty variable makes the live cases fail, not green. Measured results are recorded in `docs/DIAGNOSTICO-ISSUE-2.md`; the raw logs are outside the repository and not versioned. `prepublishOnly` runs `npm run validate` and needs the same configuration. The CI workflow needs the same three variables; it remains blocked until the owner configures them, and no CI result is claimed.
+`opencode-go` and `jev-1.14` are examples, not the plugin default. The CLI is the OpenCode 2.4 v2 executable with the local service already running; no new package is added. The three real regression cases check that the quoted issue command is not a write, a direct `> math.js` write is denied, and the issue command followed by `| tee math.js` is denied. The tests invoke this real CLI through `execFile`; the plugin runtime does not spawn processes, and no fixture is executed. The normal Vitest and validate scripts are unchanged; missing or empty variables fail the tests, with no skips or defaults.
 
-The live suite's test entry is `src/questions/tests/rewrites-file-content.test.ts`; its support and case corpus live in `src/verify-shell`, with the corpus in `src/verify-shell/constants.ts`, outside the published package. It sends each command as input to the decisions API; it does not execute the fixture commands and is not a hook acceptance test. Calls may consume quota or incur costs and are probabilistic: results can vary between runs, and a passing run is not a guarantee for other commands or models.
+CI does not provide the CLI or these variables; the test stage fails until the owner configures it.
+
+Acceptance runs the installed package on a private server.
 
 For isolated acceptance, use the artifact produced by `npm pack`; this is separate from loading the checkout by directory path, and the legacy `typesafe-guard` plugin must be absent.
 

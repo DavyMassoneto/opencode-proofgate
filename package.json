@@ -33,7 +33,6 @@
   "files": [
     "src",
     "!src/**/tests",
-    "!src/verify-shell",
     "docs"
   ],
   "scripts": {
