@@ -97,14 +97,20 @@ Full matrix in [docs/FAILURE-MODES.md](docs/FAILURE-MODES.md). Summary:
 
 ## Development
 
-```bash
-npm run test       # Vitest, offline
-npm run lint       # Biome with the project rules
-npm run typecheck  # tsc --noEmit
-npm run validate   # lint + typecheck + test
+Run `npm ci` to install. Set all three variables before `npm run validate` (`npm test` is only the test-stage alternative):
+
+```powershell
+$env:PROOFGATE_TEST_CLI = "<path-to-opencode-executable>"
+$env:PROOFGATE_TEST_PROVIDER = "opencode"
+$env:PROOFGATE_TEST_MODEL = "jev-1.14"
+npm run validate
 ```
 
-The tests do not call the network: they exercise real configuration, classification, policy, and state functions. Acceptance runs the installed package on a private server.
+`opencode-go` and `jev-1.14` are examples, not the plugin default. The CLI is the OpenCode 2.4 v2 executable with the local service already running; no new package is added. The three real regression cases check that the quoted issue command is not a write, a direct `> math.js` write is denied, and the issue command followed by `| tee math.js` is denied. The tests invoke this real CLI through `execFile`; the plugin runtime does not spawn processes, and no fixture is executed. The normal Vitest and validate scripts are unchanged; missing or empty variables fail the tests, with no skips or defaults.
+
+CI does not provide the CLI or these variables; the test stage fails until the owner configures it.
+
+Acceptance runs the installed package on a private server.
 
 For isolated acceptance, use the artifact produced by `npm pack`; this is separate from loading the checkout by directory path, and the legacy `typesafe-guard` plugin must be absent.
 
