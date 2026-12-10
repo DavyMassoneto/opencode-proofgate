@@ -101,7 +101,7 @@ Run `npm ci` to install. Set all three variables before `npm run validate` (`npm
 
 ```powershell
 $env:PROOFGATE_TEST_CLI = "<path-to-opencode-executable>"
-$env:PROOFGATE_TEST_PROVIDER = "opencode-go"
+$env:PROOFGATE_TEST_PROVIDER = "opencode"
 $env:PROOFGATE_TEST_MODEL = "jev-1.14"
 npm run validate
 ```
